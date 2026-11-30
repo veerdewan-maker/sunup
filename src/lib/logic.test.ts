@@ -265,3 +265,15 @@ describe('warm-ups, readiness and weekly recap', () => {
     expect(r.proteinDays).toBe(1);
   });
 });
+
+describe('photo meal estimates', () => {
+  it('tidies whatever Claude returns into safe numbers', async () => {
+    const { cleanEstimate, estimatePrompt } = await import('./claude');
+    const e = cleanEstimate({ items: [{ name: 'Rice', portion: '200 g', kcal: '260.4', protein: 5, carbs: 57, fat: 0.6 }, { name: '', kcal: -5 }, 'junk'], confidence: 'HIGH', note: 'ok' });
+    expect(e.items).toHaveLength(1);
+    expect(e.items[0]).toMatchObject({ name: 'Rice', kcal: 260, carbs: 57 });
+    expect(e.confidence).toBe('high');
+    expect(cleanEstimate(null)).toEqual({ items: [], confidence: 'medium', note: '' });
+    expect(estimatePrompt('pasta with pesto', true, 'kg')).toMatch(/photo of the meal is attached[\s\S]*pasta with pesto[\s\S]*Reply with only JSON/);
+  });
+});

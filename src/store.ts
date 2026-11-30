@@ -320,8 +320,8 @@ export function addFood(date: string, meal: Meal, food: FoodItem, qty: number) {
   update((s) => ({ ...s, foodEntries: [...s.foodEntries, entry] }));
 }
 
-export function quickAdd(date: string, meal: Meal, name: string, m: { kcal: number; protein: number; carbs: number; fat: number }) {
-  const entry: FoodEntry = { id: uid(), date, meal, name: name || 'Quick add', qtyLabel: 'Quick add', ...m };
+export function quickAdd(date: string, meal: Meal, name: string, m: { kcal: number; protein: number; carbs: number; fat: number }, label = 'Quick add') {
+  const entry: FoodEntry = { id: uid(), date, meal, name: name || 'Quick add', qtyLabel: label, ...m };
   update((s) => ({ ...s, foodEntries: [...s.foodEntries, entry] }));
 }
 

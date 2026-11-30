@@ -7,6 +7,8 @@ import { useNav } from '../nav';
 import { addFood, deleteCustomFood, deleteFoodEntry, deleteSavedMeal, getState, lastQty, logSavedMeal, qtyLabel, isFavourite, macrosFor, quickAdd, recentFoods, saveCustomFood, toggleFavourite, useStore } from '../store';
 import type { FoodItem, Meal } from '../types';
 import { MEALS } from './Eat';
+import { SnapMeal, useClaudeSample } from './SnapMeal';
+import { inClaude } from '../lib/claude';
 
 type TabId = 'search' | 'recent' | 'favourites' | 'meals' | 'mine' | 'quick';
 
@@ -267,6 +269,9 @@ export function AddFood({ date, meal }: { date: string; meal: Meal }) {
   const [creating, setCreating] = useState<{ barcode?: string; initial?: FoodItem } | null>(null);
   const [online, setOnline] = useState<{ q: string; status: 'loading' | 'done' | 'error'; items: FoodItem[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const claudeCaps = useClaudeSample();
+  const [snap, setSnap] = useState<{ text: string } | null>(null);
+  const claudeApp = inClaude();
   const abort = useRef<AbortController | null>(null);
 
   const [qName, setQName] = useState('');
@@ -344,20 +349,33 @@ export function AddFood({ date, meal }: { date: string; meal: Meal }) {
 
       {tab === 'search' && (
         <>
+          {claudeCaps.text && (
+            <section className="card snap-cta">
+              <div>
+                <strong>{claudeCaps.photos ? 'Snap a meal' : 'Describe a meal'}</strong>
+                <div className="muted small">{claudeCaps.photos ? 'Photo plus a few words. Claude works out the calories and macros.' : 'Type what you ate. Claude works out the calories and macros.'}</div>
+              </div>
+              <button className="btn primary" onClick={() => setSnap({ text: '' })}>
+                {claudeCaps.photos ? 'Snap' : 'Describe'}
+              </button>
+            </section>
+          )}
           <form
             className="row-form"
             onSubmit={(e) => {
               e.preventDefault();
-              runOnline();
+              if (!claudeApp) runOnline();
             }}
           >
             <input className="search" type="search" placeholder="Search foods, e.g. chicken breast" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search foods" autoFocus />
-            <button className="btn" type="button" onClick={() => setScanning(true)} aria-label="Scan barcode">
-              Scan
-            </button>
+            {!claudeApp && (
+              <button className="btn" type="button" onClick={() => setScanning(true)} aria-label="Scan barcode">
+                Scan
+              </button>
+            )}
           </form>
           {busy && <p className="muted center">Looking up barcode…</p>}
-          {query.length < 2 && !busy && recent.length === 0 && <Empty>Type at least 2 letters to search, or scan a barcode on a packet.</Empty>}
+          {query.length < 2 && !busy && recent.length === 0 && <Empty>{claudeApp ? 'Type at least 2 letters to search common foods and your own.' : 'Type at least 2 letters to search, or scan a barcode on a packet.'}</Empty>}
           {query.length < 2 && !busy && recent.length > 0 && (
             <>
               <div className="label">Recent</div>
@@ -376,11 +394,17 @@ export function AddFood({ date, meal }: { date: string; meal: Meal }) {
                   <FoodRow key={f.id} food={f} onPick={setPicked} />
                 ))}
               </div>
-              {(!online || onlineStale) && (
-                <button className="btn block" onClick={runOnline}>
-                  Search branded products for "{query}"
-                </button>
-              )}
+              {claudeApp
+                ? claudeCaps.text && (
+                    <button className="btn block" onClick={() => setSnap({ text: query })}>
+                      Estimate "{query}" with Claude
+                    </button>
+                  )
+                : (!online || onlineStale) && (
+                    <button className="btn block" onClick={runOnline}>
+                      Search branded products for "{query}"
+                    </button>
+                  )}
               {online && !onlineStale && online.status === 'loading' && <p className="muted center">Searching Open Food Facts…</p>}
               {online && !onlineStale && online.status === 'error' && (
                 <div className="hint">
@@ -542,6 +566,19 @@ export function AddFood({ date, meal }: { date: string; meal: Meal }) {
         </div>
       )}
 
+      {snap && (
+        <SnapMeal
+          date={date}
+          meal={meal}
+          initialText={snap.text}
+          photos={claudeCaps.photos}
+          onClose={() => setSnap(null)}
+          onDone={() => {
+            setSnap(null);
+            nav.back();
+          }}
+        />
+      )}
       {picked && <FoodSheet food={picked} meal={meal} date={date} onClose={() => setPicked(null)} onAdded={() => setPicked(null)} />}
       {scanning && <Scanner onCode={onCode} onClose={() => setScanning(false)} />}
       {creating && (

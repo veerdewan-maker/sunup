@@ -10,6 +10,7 @@ import { Today } from './screens/Today';
 import { DayDetail, History, Library, Train } from './screens/Train';
 import { Workout } from './screens/Workout';
 import { useStore } from './store';
+import { inClaude } from './lib/claude';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z' },
@@ -29,12 +30,21 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  // Pages get a browser history entry so the phone's back gesture works. Inside the Claude app the
+  // page may not own the history, so fall back to an in-page stack there.
   const push = useCallback((v: View) => {
-    history.pushState({ depth: Date.now() }, '');
+    try {
+      if (!inClaude()) history.pushState({ depth: Date.now() }, '');
+    } catch {
+      /* history unavailable */
+    }
     setStack((s) => [...s, v]);
   }, []);
   const replace = useCallback((v: View) => setStack((s) => [...s.slice(0, -1), v]), []);
-  const back = useCallback(() => history.back(), []);
+  const back = useCallback(() => {
+    if (inClaude()) setStack((s) => s.slice(0, -1));
+    else history.back();
+  }, []);
   const setTab = useCallback((t: Tab) => {
     setTabState(t);
     window.scrollTo(0, 0);
