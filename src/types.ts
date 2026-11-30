@@ -288,6 +288,24 @@ export interface MealPlan {
   shopping: ShoppingItem[];
 }
 
+/** Claude's notes on a filmed set, kept without the video. */
+export interface FormCheck {
+  id: string;
+  date: string;
+  exId: string;
+  summary: string;
+  good: string[];
+  fixes: { issue: string; cue: string }[];
+}
+
+/** One turn of the coach chat. */
+export interface CoachTurn {
+  role: 'user' | 'assistant';
+  text: string;
+  /** What the coach changed in the app while answering. */
+  actions?: string[];
+}
+
 export interface Checkin {
   date: string;
   weightChangeKg: number | null;
@@ -333,6 +351,8 @@ export interface AppState {
   meets: Meet[];
   readiness: Record<string, Readiness>;
   mealPlan: MealPlan;
+  formChecks: FormCheck[];
+  coach: CoachTurn[];
   checkins: Checkin[];
   settings: Settings;
   /** When this copy was written to storage. */

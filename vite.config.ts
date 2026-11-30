@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
         assetsInlineLimit: 100_000_000,
         cssCodeSplit: false,
         modulePreload: false,
+        minify: process.env.NO_MINIFY ? false : 'oxc',
         rollupOptions: { output: { inlineDynamicImports: true } },
       },
     };

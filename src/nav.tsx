@@ -10,6 +10,7 @@ export type View =
   | { name: 'library' }
   | { name: 'history' }
   | { name: 'mealPlan' }
+  | { name: 'coach' }
   | { name: 'day'; dayId: string };
 
 export interface Nav {

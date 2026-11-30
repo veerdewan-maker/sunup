@@ -7,9 +7,10 @@ interface SampleError {
   message: string;
   text?: string;
 }
-type SampleFn = ((input: string, opts?: Record<string, unknown>) => Promise<{ text: string }>) & {
+export type SampleInput = string | { role: 'user' | 'assistant'; content: string }[];
+type SampleFn = ((input: SampleInput, opts?: Record<string, unknown>) => Promise<{ text: string }>) & {
   json: <T>(input: string, opts?: Record<string, unknown>) => Promise<T>;
-  limits: () => Promise<{ images?: { maxCount: number; maxInputBytes: number; mediaTypes: string[] } }>;
+  limits: () => Promise<{ images?: { maxCount: number; maxInputBytes: number; mediaTypes: string[] }; tools?: { maxCount: number } }>;
 };
 interface Downloads {
   save: (f: { filename: string; data: Blob | string }) => Promise<unknown>;
