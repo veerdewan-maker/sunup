@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { Chips, Empty, Page, Sheet, toast } from '../components/ui';
+import { Chips, Empty, NumField, Page, Sheet, toast } from '../components/ui';
 import { getSport } from '../data/sports';
 import { errorText, getSample } from '../lib/claude';
 import { APPLIANCES, cleanMeal, cleanPlan, dayTotals, defaultPrefs, defaultSlots, planPrompt, recipePrompt, slotTargets, swapPrompt, withLogAs, type PlanDayInput } from '../lib/mealplan';
 import { GOAL_LABEL } from '../lib/targets';
 import { addDays, niceDate, ymd } from '../lib/util';
 import { useNav } from '../nav';
-import { getState, isTrainingDay, logPlannedMeal, savePlannedDays, setMealPrefs, targetsFor, toggleShopping, updatePlannedMeal, useStore } from '../store';
+import { getState, isTrainingDay, logPlannedMeal, removeFixedMeal, savePlannedDays, setFixedMeal, setMealPrefs, targetsFor, toggleShopping, updatePlannedMeal, useStore } from '../store';
 import type { AppState, MealPrefs, MealSize, MealSlot, PlannedMeal } from '../types';
 import { useClaudeSample } from './SnapMeal';
 
@@ -122,6 +122,7 @@ function MealCard({ date, m, prefs, onSwap }: { date: string; m: PlannedMeal; pr
         <span className="muted small">{m.prepMin ? `${m.prepMin} min` : 'No cooking'}</span>
       </div>
       <h2>{m.name}</h2>
+      {m.fixed && <span className="pill accent fit">Your meal · plan built around it</span>}
       {m.why && <p className="muted small">{m.why}</p>}
       <p className="small macro-line">
         <strong>{m.kcal} kcal</strong> · P {m.protein} · C {m.carbs} · F {m.fat}
@@ -160,10 +161,12 @@ function MealCard({ date, m, prefs, onSwap }: { date: string; m: PlannedMeal; pr
         >
           {m.logged ? 'Logged' : 'I ate this'}
         </button>
+        {!m.fixed && (
         <button className="btn small" onClick={() => (open ? setOpen(false) : loadRecipe())}>
           {open ? 'Hide recipe' : 'Recipe'}
         </button>
-        {!m.logged && (
+        )}
+        {!m.logged && !m.fixed && (
           <button className="btn small ghost" onClick={onSwap}>
             Swap
           </button>
@@ -186,17 +189,18 @@ export function MealPlanPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [swap, setSwap] = useState<{ slotId: string; wish: string } | null>(null);
+  const [fixing, setFixing] = useState(false);
   const ctl = useRef<AbortController | null>(null);
   const units = s.profile!.units;
 
-  const generate = async (n: number) => {
+  const generate = async (n: number, from: string = today) => {
     const sample = await getSample();
     if (!sample || !plan.prefs) return;
     const st = getState();
     const days: PlanDayInput[] = Array.from({ length: n }, (_, i) => {
-      const date = addDays(today, i);
+      const date = addDays(from, i);
       const training = isTrainingDay(st, date);
-      return { date, label: niceDate(date), targets: targetsFor(st, date), training };
+      return { date, label: niceDate(date), targets: targetsFor(st, date), training, fixed: st.mealPlan?.fixed?.[date] ?? [] };
     });
     ctl.current?.abort();
     const c = new AbortController();
@@ -205,7 +209,7 @@ export function MealPlanPage() {
     setError(null);
     try {
       const raw = await sample.json(planPrompt(plan.prefs, days, aboutAthlete(st), units), { signal: c.signal, cache: false });
-      const r = cleanPlan(raw, plan.prefs, days.map((d) => d.date));
+      const r = cleanPlan(raw, plan.prefs, days.map((d) => d.date), Object.fromEntries(days.map((d) => [d.date, d.fixed ?? []])));
       if (!Object.keys(r.days).length) throw { code: 'invalid_json' };
       savePlannedDays(r.days, r.shopping.length ? r.shopping : undefined);
       setDay(days[0].date);
@@ -316,6 +320,8 @@ export function MealPlanPage() {
             {error && <p className="hint">{error}</p>}
           </section>
 
+          <FixedMeals day={day} onAdd={() => setFixing(true)} onReplan={(d) => generate(1, d)} busy={!!busy} />
+
           {planned.length > 0 && (
             <div className="chips scroll" role="tablist" aria-label="Planned days">
               {planned.map((d) => (
@@ -367,6 +373,7 @@ export function MealPlanPage() {
         </>
       )}
 
+      {fixing && <FixedMealSheet startDay={day} onClose={() => setFixing(false)} />}
       {swap && (
         <Sheet title="Swap this meal" onClose={() => setSwap(null)}>
           <p className="muted small">
@@ -383,5 +390,103 @@ export function MealPlanPage() {
         </Sheet>
       )}
     </Page>
+  );
+}
+
+/** Meals the person already knows they'll have, shown above the plan for the chosen day. */
+function FixedMeals({ day, onAdd, onReplan, busy }: { day: string; onAdd: () => void; onReplan: (d: string) => void; busy: boolean }) {
+  const s = useStore();
+  const prefs = s.mealPlan!.prefs!;
+  const list = s.mealPlan?.fixed?.[day] ?? [];
+  const planned = s.mealPlan?.days[day] ?? [];
+  const stale = list.some((f) => !planned.some((m) => m.slotId === f.slotId && m.fixed && m.name === f.text.slice(0, 90)));
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Meals you already know</h2>
+        <button className="btn small" onClick={onAdd}>
+          + Add
+        </button>
+      </div>
+      {list.length === 0 ? (
+        <p className="muted small">School lunch, a team dinner, a shake after practice? Add it and Claude plans the rest of the day around it so you still hit your targets.</p>
+      ) : (
+        <>
+          {list.map((f) => {
+            const slot = prefs.slots.find((x) => x.id === f.slotId);
+            return (
+              <div key={f.slotId} className="food-row inline">
+                <span>
+                  <strong>{slot?.name ?? 'Meal'}:</strong> {f.text}
+                  {f.kcal ? <span className="muted small"> · {f.kcal} kcal</span> : null}
+                </span>
+                <button className="link-btn" onClick={() => removeFixedMeal(day, f.slotId)} aria-label={`Remove ${f.text}`}>
+                  Remove
+                </button>
+              </div>
+            );
+          })}
+          {stale && planned.length > 0 && (
+            <button className="btn small primary" disabled={busy} onClick={() => onReplan(day)}>
+              Re-plan {niceDate(day).toLowerCase()} around these
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function FixedMealSheet({ startDay, onClose }: { startDay: string; onClose: () => void }) {
+  const s = useStore();
+  const prefs = s.mealPlan!.prefs!;
+  const today = ymd();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const [picked, setPicked] = useState<string[]>([startDay >= today ? startDay : today]);
+  const [slotId, setSlotId] = useState(prefs.slots[Math.min(1, prefs.slots.length - 1)].id);
+  const [text, setText] = useState('');
+  const [kcal, setKcal] = useState<number | null>(null);
+  const [protein, setProtein] = useState<number | null>(null);
+  const [carbs, setCarbs] = useState<number | null>(null);
+  const [fat, setFat] = useState<number | null>(null);
+  return (
+    <Sheet title="A meal you already know" onClose={onClose}>
+      <label className="field">
+        <span>What is it?</span>
+        <input className="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="School lunch: 2 slices pizza, apple, chocolate milk" aria-label="What the meal is" />
+      </label>
+      <div className="label">Which meal</div>
+      <Chips cols={Math.min(3, prefs.slots.length)} label="Which meal" value={slotId} onChange={setSlotId} options={prefs.slots.map((x) => ({ value: x.id, label: `${x.name} ${x.time}` }))} />
+      <div className="label">Which days</div>
+      <div className="chips wrap">
+        {days.map((d) => {
+          const on = picked.includes(d);
+          return (
+            <button key={d} className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== d) : [...picked, d])}>
+              {niceDate(d)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="label">Numbers, if you know them (optional)</div>
+      <div className="snap-nums">
+        <NumField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" decimal={false} />
+        <NumField label="Protein" value={protein} onChange={setProtein} suffix="P" />
+        <NumField label="Carbs" value={carbs} onChange={setCarbs} suffix="C" />
+        <NumField label="Fat" value={fat} onChange={setFat} suffix="F" />
+      </div>
+      <p className="muted small">Leave them blank and Claude estimates the meal when it plans the day.</p>
+      <button
+        className="btn primary block"
+        disabled={text.trim().length < 2 || picked.length === 0}
+        onClick={() => {
+          setFixedMeal(picked, { slotId, text: text.trim(), ...(kcal ? { kcal, protein: protein ?? undefined, carbs: carbs ?? undefined, fat: fat ?? undefined } : {}) });
+          toast(`Added to ${picked.length} day${picked.length === 1 ? '' : 's'}. Plan those days to build around it.`);
+          onClose();
+        }}
+      >
+        Add meal
+      </button>
+    </Sheet>
   );
 }

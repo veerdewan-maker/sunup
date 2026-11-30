@@ -5,7 +5,7 @@ import { generatePlan, prescription } from './lib/plan';
 import { suggest } from './lib/progression';
 import { calcTargets, dayTargets } from './lib/targets';
 import { uid, ymd } from './lib/util';
-import type { CoachTurn, FormCheck, MealPlan, MealPrefs, PlannedMeal, ShoppingItem } from './types';
+import type { CoachTurn, FixedMeal, FormCheck, MealPlan, MealPrefs, PlannedMeal, ShoppingItem } from './types';
 import type { AppState, Checkin, FoodEntry, FoodItem, Meal, MeasureLog, Meet, PhotoMeta, Pose, Practice, Profile, Readiness, SavedMeal, Session, SessionExercise, Targets } from './types';
 
 const KEY = 'sunup-state-v1';
@@ -138,6 +138,7 @@ export function completeOnboarding(profile: Profile) {
     ...s,
     profile,
     targets: calcTargets(profile),
+    settings: { ...s.settings, energyV2Seen: true },
     plan: generatePlan(profile),
     weights: [{ date: ymd(), kg: profile.startWeightKg }],
   }));
@@ -538,6 +539,19 @@ function addDaysLocal(n: number): string {
 
 export function updatePlannedMeal(date: string, slotId: string, fn: (m: PlannedMeal) => PlannedMeal) {
   patchPlan((p) => ({ ...p, days: { ...p.days, [date]: (p.days[date] ?? []).map((m) => (m.slotId === slotId ? fn(m) : m)) } }));
+}
+
+/** Adds (or replaces) a meal the person already knows they'll eat, on each of the given days. */
+export function setFixedMeal(dates: string[], fm: FixedMeal) {
+  patchPlan((p) => {
+    const fixed = { ...(p.fixed ?? {}) };
+    for (const d of dates) fixed[d] = [...(fixed[d] ?? []).filter((x) => x.slotId !== fm.slotId), fm];
+    return { ...p, fixed };
+  });
+}
+
+export function removeFixedMeal(date: string, slotId: string) {
+  patchPlan((p) => ({ ...p, fixed: { ...(p.fixed ?? {}), [date]: (p.fixed?.[date] ?? []).filter((x) => x.slotId !== slotId) } }));
 }
 
 export function toggleShopping(i: number) {

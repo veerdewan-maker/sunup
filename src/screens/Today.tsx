@@ -3,7 +3,7 @@ import { Bar, NumField, Ring, toast } from '../components/ui';
 import { SportCard } from './SportCard';
 import { PlanStrip } from './PlanStrip';
 import { inClaude } from '../lib/claude';
-import { CoachCard, ReadinessCard, RecapCard } from './TodayCards';
+import { CoachCard, NewTargetsCard, ReadinessCard, RecapCard } from './TodayCards';
 import { useClaudeSample } from './SnapMeal';
 import { getExercise } from '../data/exercises';
 import { GOAL_LABEL } from '../lib/targets';
@@ -172,6 +172,8 @@ export function Today() {
           </button>
         </section>
       )}
+
+      <NewTargetsCard />
 
       <RecapCard />
 

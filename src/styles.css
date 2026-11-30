@@ -1596,3 +1596,32 @@ body {
   font: inherit;
   resize: none;
 }
+
+/* Calorie breakdown */
+.explain {
+  margin-top: 8px;
+}
+.explain .link-btn {
+  padding: 0;
+}
+.explain-body {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.explain-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.explain-row.strong {
+  font-weight: 700;
+  border-top: 1px solid var(--track);
+  padding-top: 4px;
+}
+.pill.fit {
+  width: fit-content;
+  margin-bottom: 4px;
+}

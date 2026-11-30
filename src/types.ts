@@ -90,7 +90,13 @@ export interface Profile {
   /** Practices plus competitions per week. */
   sportSessions?: number;
   season?: Season;
+  /** Typical length of one practice or game, in minutes. */
+  sportMinutes?: number;
+  /** For athletes: gain, keep or lose weight this season. Falls back to the goal weight. */
+  weightGoal?: WeightGoal;
 }
+
+export type WeightGoal = 'gain' | 'maintain' | 'lose';
 
 export interface Targets {
   kcal: number;
@@ -273,6 +279,18 @@ export interface PlannedMeal {
   fat: number;
   recipe?: string[];
   logged?: boolean;
+  /** A meal the person already knows they'll have; the plan is built around it. */
+  fixed?: boolean;
+}
+
+/** A meal the person already knows they'll eat on a day, with its numbers if they know them. */
+export interface FixedMeal {
+  slotId: string;
+  text: string;
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
 }
 
 export interface ShoppingItem {
@@ -286,6 +304,7 @@ export interface MealPlan {
   prefs: MealPrefs | null;
   days: Record<string, PlannedMeal[]>;
   shopping: ShoppingItem[];
+  fixed?: Record<string, FixedMeal[]>;
 }
 
 /** Claude's notes on a filmed set, kept without the video. */
@@ -328,6 +347,8 @@ export interface Settings {
   dayType?: Record<string, boolean>;
   /** Date the user hid the weigh-in prompt on Today. */
   weighSkip?: string;
+  /** Set once the user has seen the improved athlete calorie maths. */
+  energyV2Seen?: boolean;
   /** Week (its Monday) whose recap the user has closed. */
   recapSeen?: string;
 }
