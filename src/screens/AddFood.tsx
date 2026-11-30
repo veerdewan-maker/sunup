@@ -572,6 +572,7 @@ export function AddFood({ date, meal }: { date: string; meal: Meal }) {
           meal={meal}
           initialText={snap.text}
           photos={claudeCaps.photos}
+          maxPhotos={claudeCaps.maxPhotos}
           onClose={() => setSnap(null)}
           onDone={() => {
             setSnap(null);

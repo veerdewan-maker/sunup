@@ -1380,3 +1380,122 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Meal plan */
+.slot-edit {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--track);
+}
+.slot-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.slot-name,
+.slot-time {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card2);
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+.slot-time {
+  width: 9em;
+  color-scheme: dark;
+}
+.plan-meal h2 {
+  margin: 4px 0;
+  text-wrap: balance;
+}
+.plan-meal.done {
+  opacity: 0.65;
+}
+.macro-line {
+  margin: 4px 0 8px;
+}
+.plan-detail {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.ing-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.ing-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--track);
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.busy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.check.shop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.check.shop.done span:not(.muted) {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.snap-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.snap-shot {
+  position: relative;
+}
+.snap-shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.snap-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(9, 16, 12, 0.75);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.snap-add {
+  min-height: 96px;
+  padding: 8px;
+  border: 2px dashed var(--track);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

@@ -6,6 +6,7 @@ import { useNav } from '../nav';
 import { copyMeal, deleteFoodEntry, editFoodQty, isTrainingDay, macrosFor, saveMeal, setDayType, targetsFor, useStore } from '../store';
 import type { Meal } from '../types';
 import { WaterCard } from './Today';
+import { PlanStrip } from './PlanStrip';
 
 export const MEALS: { id: Meal; label: string }[] = [
   { id: 'breakfast', label: 'Breakfast' },
@@ -43,6 +44,8 @@ export function Eat() {
           </button>
         </div>
       </header>
+
+      <PlanStrip date={date} />
 
       <section className="card">
         {cycling && (

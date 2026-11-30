@@ -277,3 +277,38 @@ describe('photo meal estimates', () => {
     expect(estimatePrompt('pasta with pesto', true, 'kg')).toMatch(/photo of the meal is attached[\s\S]*pasta with pesto[\s\S]*Reply with only JSON/);
   });
 });
+
+describe('meal planner', () => {
+  it('splits the day across meals by size and keeps the totals', async () => {
+    const { defaultSlots, slotTargets } = await import('./mealplan');
+    const slots = defaultSlots(4);
+    expect(slots.map((s) => s.logAs)).toEqual(['breakfast', 'lunch', 'snacks', 'dinner']);
+    const per = slotTargets({ kcal: 2800, protein: 140, carbs: 380, fat: 80, waterMl: 0 }, slots);
+    const sum = Object.values(per).reduce((a, x) => a + x.kcal, 0);
+    expect(Math.abs(sum - 2800)).toBeLessThanOrEqual(30);
+    expect(per.m4.kcal).toBeGreaterThan(per.m3.kcal * 2);
+  });
+  it('keeps only meals for the slots and days that were asked for', async () => {
+    const { cleanPlan, defaultPrefs } = await import('./mealplan');
+    const prefs = { ...defaultPrefs(), slots: defaultPrefs().slots.slice(0, 2) };
+    const r = cleanPlan(
+      { days: { '2026-12-01': [{ slotId: 'm2', name: 'Wrap', kcal: '600', protein: 40, ingredients: [{ item: 'Tortilla', amount: '1' }, { amount: 'x' }] }, { slotId: 'm1', name: 'Oats', kcal: 450 }, { slotId: 'zz', name: 'Extra' }], '1999-01-01': [{ name: 'Old' }] }, shopping: [{ item: 'Oats', amount: '500 g' }, {}] },
+      prefs,
+      ['2026-12-01'],
+    );
+    expect(Object.keys(r.days)).toEqual(['2026-12-01']);
+    expect(r.days['2026-12-01'].map((m) => m.name)).toEqual(['Oats', 'Wrap']);
+    expect(r.days['2026-12-01'][1].ingredients).toHaveLength(1);
+    expect(r.shopping).toEqual([{ item: 'Oats', amount: '500 g', aisle: 'Other', done: false }]);
+  });
+  it('finds the next meal to eat today', async () => {
+    const { defaultPrefs, nextPlannedMeal } = await import('./mealplan');
+    const prefs = defaultPrefs();
+    const meals = prefs.slots.map((s) => ({ slotId: s.id, name: s.name, why: '', prepMin: 0, appliances: [], ingredients: [], kcal: 1, protein: 0, carbs: 0, fat: 0 }));
+    const at = (h: number, m = 0) => new Date(2026, 0, 1, h, m);
+    expect(nextPlannedMeal(prefs, meals, at(11))!.meal.name).toBe('Lunch');
+    expect(nextPlannedMeal(prefs, meals, at(13, 30))!.meal.name).toBe('Lunch');
+    meals[1] = { ...meals[1], logged: true } as typeof meals[number];
+    expect(nextPlannedMeal(prefs, meals, at(13, 30))!.meal.name).toBe('Snack');
+  });
+});

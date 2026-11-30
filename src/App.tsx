@@ -9,6 +9,7 @@ import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
 import { DayDetail, History, Library, Train } from './screens/Train';
 import { Workout } from './screens/Workout';
+import { MealPlanPage } from './screens/MealPlan';
 import { useStore } from './store';
 import { inClaude } from './lib/claude';
 
@@ -94,6 +95,7 @@ export function App() {
       {top?.name === 'library' && <Library />}
       {top?.name === 'history' && <History />}
       {top?.name === 'day' && <DayDetail dayId={top.dayId} />}
+      {top?.name === 'mealPlan' && <MealPlanPage />}
       <Toaster />
     </NavContext.Provider>
   );

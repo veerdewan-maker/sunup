@@ -58,10 +58,16 @@ export interface Estimate {
   note: string;
 }
 
-export function estimatePrompt(description: string, hasPhoto: boolean, units: 'kg' | 'lb'): string {
+export function estimatePrompt(description: string, photos: number | boolean, units: 'kg' | 'lb'): string {
+  const n = typeof photos === 'boolean' ? (photos ? 1 : 0) : photos;
   return [
     'You estimate the nutrition of a meal for a food-logging app used by athletes.',
-    hasPhoto ? 'A photo of the meal is attached.' : 'There is no photo; work from the description.',
+    n === 0
+      ? 'There is no photo; work from the description.'
+      : n === 1
+        ? 'A photo of the meal is attached.'
+        : `${n} photos of the same meal are attached (for example from above and from the side, or a nutrition label). Use them together; do not count the same food twice.`,
+    n > 0 ? 'Judge portion size from the plate, cutlery, hands or packaging in the photo. If a nutrition label is visible, use its numbers for that item.' : '',
     description.trim() ? `The person describes it as: """${description.trim().slice(0, 600)}"""` : 'There is no description.',
     'List each distinct food on the plate with a realistic portion size, and estimate calories and macros for that portion.',
     'Use the description to correct what the photo cannot show (oil, sauces, portion, brand). If a portion is unclear, assume a normal single serving.',
@@ -70,7 +76,9 @@ export function estimatePrompt(description: string, hasPhoto: boolean, units: 'k
     'Reply with only JSON in this shape:',
     '{"items":[{"name":"Grilled chicken breast","portion":"150 g","kcal":248,"protein":46,"carbs":0,"fat":5}],"confidence":"medium","note":"One short sentence on what was assumed."}',
     'kcal is a whole number; protein, carbs and fat are grams. confidence is low, medium or high.',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 const num = (v: unknown) => {
