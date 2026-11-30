@@ -312,3 +312,54 @@ describe('meal planner', () => {
     expect(nextPlannedMeal(prefs, meals, at(13, 30))!.meal.name).toBe('Snack');
   });
 });
+
+describe('form check and cooking from the fridge', () => {
+  it('tidies a form check answer', async () => {
+    const { cleanForm, formCheckPrompt } = await import('./formcheck');
+    const r = cleanForm({ summary: 'Solid rep.', good: ['Depth', ''], fixes: [{ issue: 'Knees cave', cue: 'Spread the floor', why: 'x' }, { cue: 'no issue' }], safety: 'null', angle: '' });
+    expect(r.fixes).toHaveLength(1);
+    expect(r.good).toEqual(['Depth']);
+    expect(r.safety).toBeNull();
+    expect(cleanForm(undefined).summary).toMatch(/No summary/);
+    expect(formCheckPrompt(getExercise('back-squat'), 4, 'back hurts', 'teen diver')).toMatch(/4 images are still frames[\s\S]*back hurts/);
+  });
+  it('asks for meals that fit what is left today and keeps at most 3', async () => {
+    const { cleanFridge, defaultPrefs, fridgePrompt } = await import('./mealplan');
+    const p = fridgePrompt({ prefs: defaultPrefs(), slot: defaultPrefs().slots[3], remaining: { kcal: 1400, protein: 70, carbs: 150, fat: 40 }, mealsLeft: 2, ingredients: 'eggs, rice', photos: 2, about: 'diver', units: 'kg' });
+    expect(p).toMatch(/2 photos[\s\S]*eggs, rice[\s\S]*Dinner at 19:00[\s\S]*about 700 kcal and 35 g protein/);
+    const r = cleanFridge({ seen: 'Eggs', meals: [{ name: 'A', kcal: 500, missing: ['milk', 7] }, { name: '' }, { name: 'B' }, { name: 'C' }, { name: 'D' }] }, 'm4');
+    expect(r.meals.map((m) => m.name)).toEqual(['A', 'B', 'C']);
+    expect(r.meals[0].missing).toEqual(['milk', '7']);
+  });
+});
+
+describe('coach', () => {
+  it('sends a compact picture of the athlete and its tools change the app', async () => {
+    const store = await import('../store');
+    const { coachInstructions, coachTools } = await import('./coach');
+    const prof = { ...base, sport: 'diving' as const, sportSessions: 6, season: 'pre' as const };
+    store.__setLoadedForTests({ ...store.emptyState(), profile: prof, plan: generatePlan(prof) });
+    const text = coachInstructions(store.getState());
+    expect(text.length).toBeLessThan(8000);
+    expect(text).toMatch(/"name":"Diving"/);
+    const done: string[] = [];
+    const tools = coachTools(store.getState, {
+      logFood: (meal, name, m) => store.quickAdd(ymd(), meal, name, m),
+      setLighter: () => undefined,
+      addMeet: (d, n) => store.addMeet(d, n),
+      logPractice: () => undefined,
+      swap: (d, i, e) => store.swapPlanExercise(d, i, e),
+    }, (w) => done.push(w));
+    const byName = (n: string) => tools.find((t) => t.name === n)!;
+    byName('log_food').execute({ name: 'Banana', meal: 'snacks', kcal: 105, protein: 1, carbs: 27, fat: 0 });
+    expect(store.getState().foodEntries.at(-1)).toMatchObject({ name: 'Banana', kcal: 105 });
+    const before = store.getState().plan!.days[0].exercises.map((e) => e.exId);
+    const res = byName('swap_exercise').execute({ exercise: 'Front Squat' }) as string;
+    expect(res).toMatch(/Swapped to/);
+    expect(store.getState().plan!.days[0].exercises.map((e) => e.exId)).not.toEqual(before);
+    expect(() => byName('add_competition').execute({ date: 'soon', name: 'X' })).toThrow();
+    byName('add_competition').execute({ date: '2026-12-12', name: 'Regionals' });
+    expect(store.getState().meets.at(-1)).toMatchObject({ name: 'Regionals' });
+    expect(done).toHaveLength(3);
+  });
+});

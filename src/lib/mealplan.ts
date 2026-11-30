@@ -190,3 +190,55 @@ export function nextPlannedMeal(prefs: MealPrefs | null, meals: PlannedMeal[] | 
   const n = mins(hm);
   return open.find((x) => mins(x.slot.time) >= n - 120) ?? open[open.length - 1];
 }
+
+export interface Remaining {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/** The meal slot nearest ahead of now, used when cooking from what's in the fridge. */
+export function slotForNow(prefs: MealPrefs | null, now = new Date()): MealSlot | null {
+  if (!prefs?.slots.length) return null;
+  const n = now.getHours() * 60 + now.getMinutes();
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return prefs.slots.find((s) => mins(s.time) >= n - 90) ?? prefs.slots[prefs.slots.length - 1];
+}
+
+export function fridgePrompt(opts: { prefs: MealPrefs | null; slot: MealSlot | null; remaining: Remaining; mealsLeft: number; ingredients: string; photos: number; about: string; units: 'kg' | 'lb' }): string {
+  const { prefs, slot, remaining, mealsLeft, ingredients, photos, about, units } = opts;
+  const share = Math.max(1, mealsLeft);
+  const aim = {
+    kcal: Math.max(150, Math.round(remaining.kcal / share / 10) * 10),
+    protein: Math.max(10, Math.round(remaining.protein / share)),
+  };
+  return [
+    'You are a sports dietitian helping a young athlete cook with what they already have at home.',
+    prefs ? profileLines(prefs, about) : `About the athlete: ${about}. Assume a normal home kitchen.`,
+    photos ? `${photos === 1 ? 'A photo' : `${photos} photos`} of their fridge, pantry or counter ${photos === 1 ? 'is' : 'are'} attached. Identify the foods you can see.` : '',
+    ingredients.trim() ? `They also say they have: """${ingredients.trim().slice(0, 500)}"""` : '',
+    slot ? `This is for ${slot.name} at ${slot.time}, ${slot.cookMin ? `with up to ${slot.cookMin} minutes to cook` : 'with no cooking'}.` : 'This is for their next meal.',
+    `Left today: ${Math.max(0, remaining.kcal)} kcal, ${Math.max(0, remaining.protein)} g protein, ${Math.max(0, remaining.carbs)} g carbs, ${Math.max(0, remaining.fat)} g fat over about ${share} more meal${share === 1 ? '' : 's'}. Aim this meal at about ${aim.kcal} kcal and ${aim.protein} g protein.`,
+    'Suggest 3 different meals made MOSTLY from what they have. Basic staples (oil, salt, spices, water) are fine. List anything extra they would need in missing (keep it to 2 items or fewer per meal).',
+    `Ingredient amounts in ${units === 'lb' ? 'US kitchen units' : 'grams, ml or pieces'}.`,
+    'Reply with only JSON:',
+    '{"seen":"Eggs, spinach, cooked rice, cheddar, tortillas","meals":[{"name":"Spinach and cheese egg fried rice","why":"Uses your leftover rice and gives 35 g protein.","prepMin":12,"appliances":["Stovetop"],"ingredients":[{"item":"Eggs","amount":"3"}],"kcal":620,"protein":35,"carbs":60,"fat":24,"missing":[]}]}',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+export function cleanFridge(raw: unknown, slotId: string): { seen: string; meals: (PlannedMeal & { missing: string[] })[] } {
+  const r = (raw ?? {}) as { seen?: unknown; meals?: unknown };
+  const meals = (Array.isArray(r.meals) ? r.meals : [])
+    .map((m) => {
+      const meal = cleanMeal(m, slotId);
+      if (!meal) return null;
+      const miss = (m as { missing?: unknown })?.missing;
+      return { ...meal, missing: (Array.isArray(miss) ? miss : []).map((x) => String(x).slice(0, 40)).filter(Boolean).slice(0, 3) };
+    })
+    .filter((m): m is PlannedMeal & { missing: string[] } => !!m)
+    .slice(0, 3);
+  return { seen: String(r.seen ?? '').trim().slice(0, 300), meals };
+}

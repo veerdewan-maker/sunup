@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 import type { Exercise } from '../types';
+import { FormCheckButton } from '../screens/FormCheck';
 
 // three.js is only downloaded the first time someone opens a demo.
 const Demo3D = lazy(() => import('./Demo3D'));
@@ -24,6 +25,7 @@ export function ExerciseDemo({ ex }: { ex: Exercise }) {
         </Suspense>
       </Guard>
       <p className="how">{ex.how}</p>
+      <FormCheckButton ex={ex} />
     </div>
   );
 }

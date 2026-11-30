@@ -3,7 +3,8 @@ import { Bar, NumField, Ring, toast } from '../components/ui';
 import { SportCard } from './SportCard';
 import { PlanStrip } from './PlanStrip';
 import { inClaude } from '../lib/claude';
-import { ReadinessCard, RecapCard } from './TodayCards';
+import { CoachCard, ReadinessCard, RecapCard } from './TodayCards';
+import { useClaudeSample } from './SnapMeal';
 import { getExercise } from '../data/exercises';
 import { GOAL_LABEL } from '../lib/targets';
 import { checkinDue, finished, nextPlanDayIndex, totalsFor, workoutsInWeek } from '../lib/stats';
@@ -95,6 +96,7 @@ export function Today() {
   const s = useStore();
   const nav = useNav();
   const today = ymd();
+  const claude = useClaudeSample();
   const p = s.profile!;
   const totals = totalsFor(s.foodEntries, today);
   const t = targetsFor(s, today);
@@ -209,6 +211,8 @@ export function Today() {
       <WeighInCard />
 
       <PlanStrip date={today} />
+
+      {claude.text && <CoachCard onOpen={() => nav.push({ name: 'coach' })} />}
 
       <section className="card">
         <div className="card-head">

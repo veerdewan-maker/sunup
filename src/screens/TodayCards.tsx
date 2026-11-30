@@ -89,3 +89,18 @@ export function RecapCard() {
     </section>
   );
 }
+
+/** A way into the coach chat, with a few one-tap questions. Only in the Claude app. */
+export function CoachCard({ onOpen }: { onOpen: () => void }) {
+  return (
+    <section className="card snap-cta">
+      <div>
+        <strong>Coach</strong>
+        <div className="muted small">Ask about training, food or a sore spot. It knows your week and can update the app for you.</div>
+      </div>
+      <button className="btn small primary" onClick={onOpen}>
+        Ask
+      </button>
+    </section>
+  );
+}

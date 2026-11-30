@@ -5,7 +5,7 @@ import { generatePlan, prescription } from './lib/plan';
 import { suggest } from './lib/progression';
 import { calcTargets, dayTargets } from './lib/targets';
 import { uid, ymd } from './lib/util';
-import type { MealPlan, MealPrefs, PlannedMeal, ShoppingItem } from './types';
+import type { CoachTurn, FormCheck, MealPlan, MealPrefs, PlannedMeal, ShoppingItem } from './types';
 import type { AppState, Checkin, FoodEntry, FoodItem, Meal, MeasureLog, Meet, PhotoMeta, Pose, Practice, Profile, Readiness, SavedMeal, Session, SessionExercise, Targets } from './types';
 
 const KEY = 'sunup-state-v1';
@@ -30,6 +30,8 @@ export function emptyState(): AppState {
     meets: [],
     readiness: {},
     mealPlan: { prefs: null, days: {}, shopping: [] },
+    formChecks: [],
+    coach: [],
     checkins: [],
     settings: { restTimer: true },
   };
@@ -553,6 +555,16 @@ export function logPlannedMeal(date: string, m: PlannedMeal): () => void {
     if (id) deleteFoodEntry(id);
     updatePlannedMeal(date, m.slotId, (x) => ({ ...x, logged: false }));
   };
+}
+
+// ---------- Form checks and coach ----------
+
+export function saveFormCheck(fc: Omit<FormCheck, 'id' | 'date'>) {
+  update((s) => ({ ...s, formChecks: [...(s.formChecks ?? []), { ...fc, id: uid(), date: ymd() }].slice(-60) }));
+}
+
+export function setCoach(turns: CoachTurn[]) {
+  update((s) => ({ ...s, coach: turns.slice(-40) }));
 }
 
 // ---------- Progress photos ----------

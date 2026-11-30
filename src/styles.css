@@ -1499,3 +1499,100 @@ body {
   font-size: 13px;
   cursor: pointer;
 }
+
+/* Form check */
+.form-check-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.form-result {
+  display: grid;
+  gap: 8px;
+}
+.frame-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.frame-strip img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.fix {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card2);
+}
+.cue {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Coach chat */
+.chat {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 96px;
+}
+.bubble {
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.bubble.user {
+  justify-self: end;
+  background: var(--emerald);
+  color: #06281a;
+  border-bottom-right-radius: 4px;
+}
+.bubble.assistant {
+  justify-self: start;
+  background: var(--card);
+  border-bottom-left-radius: 4px;
+}
+.bubble-action {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.suggest {
+  margin-bottom: 96px;
+}
+.chat-input {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bg);
+  border-top: 1px solid var(--track);
+}
+.chat-input textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 140px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card2);
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
