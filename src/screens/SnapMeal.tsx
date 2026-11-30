@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chips, NumField, Sheet, toast } from '../components/ui';
 import { cleanEstimate, errorText, estimatePrompt, getSample, type Estimate, type EstimateItem } from '../lib/claude';
-import { deleteFoodEntry, getState, quickAdd, useStore } from '../store';
+import { deleteFoodEntry, getState, quickAdd, saveMealItems, useStore } from '../store';
 import type { Meal } from '../types';
 import { MEALS } from './Eat';
 
 /** Whether this view can ask Claude, and whether it can send photos. */
-export function useClaudeSample(): { text: boolean; photos: boolean } {
-  const [caps, setCaps] = useState({ text: false, photos: false });
+export function useClaudeSample(): { text: boolean; photos: boolean; maxPhotos: number } {
+  const [caps, setCaps] = useState({ text: false, photos: false, maxPhotos: 1 });
   useEffect(() => {
     let live = true;
     getSample().then(async (s) => {
       if (!s || !live) return;
       const lim = await s.limits().catch(() => null);
-      if (live) setCaps({ text: true, photos: !!lim?.images });
+      if (live) setCaps({ text: true, photos: !!lim?.images, maxPhotos: Math.min(3, lim?.images?.maxCount ?? 1) });
     });
     return () => {
       live = false;
@@ -23,10 +23,20 @@ export function useClaudeSample(): { text: boolean; photos: boolean } {
 }
 
 /** Photo + description -> Claude estimates each food -> check the numbers -> log them. */
-export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone }: { date: string; meal: Meal; initialText?: string; photos: boolean; onClose: () => void; onDone: () => void }) {
+const PORTIONS: { value: number; label: string }[] = [
+  { value: 1, label: 'All' },
+  { value: 0.75, label: '¾' },
+  { value: 0.5, label: 'Half' },
+  { value: 0.25, label: '¼' },
+];
+
+export function SnapMeal({ date, meal, initialText = '', photos, maxPhotos = 1, onClose, onDone }: { date: string; meal: Meal; initialText?: string; photos: boolean; maxPhotos?: number; onClose: () => void; onDone: () => void }) {
   const s = useStore();
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [shots, setShots] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [eaten, setEaten] = useState(1);
+  const [saveAs, setSaveAs] = useState(false);
+  const [saveName, setSaveName] = useState('');
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,12 +46,20 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => ctl.current?.abort(), []);
+  // One preview URL per photo, kept until that photo is removed, so images never point at a revoked URL.
+  const urlCache = useRef(new Map<File, string>());
   useEffect(() => {
-    if (!photo) return setPreview(null);
-    const u = URL.createObjectURL(photo);
-    setPreview(u);
-    return () => URL.revokeObjectURL(u);
-  }, [photo]);
+    const cache = urlCache.current;
+    for (const [f, u] of cache) if (!shots.includes(f)) {
+      URL.revokeObjectURL(u);
+      cache.delete(f);
+    }
+    for (const f of shots) if (!cache.has(f)) cache.set(f, URL.createObjectURL(f));
+    setPreviews(shots.map((f) => cache.get(f)!));
+  }, [shots]);
+  useEffect(() => () => urlCache.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const photo = shots[0] ?? null;
+  const preview = previews[0] ?? null;
 
   const run = async () => {
     const sample = await getSample();
@@ -52,9 +70,9 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
     setBusy(true);
     setError(null);
     try {
-      const raw = await sample.json(estimatePrompt(text, !!photo, s.profile?.units ?? 'kg'), {
+      const raw = await sample.json(estimatePrompt(text, shots.length, s.profile?.units ?? 'kg'), {
         signal: c.signal,
-        ...(photo ? { images: [photo] } : {}),
+        ...(shots.length ? { images: shots } : {}),
       });
       const e = cleanEstimate(raw);
       setEst(e);
@@ -68,7 +86,8 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
 
   const patch = (i: number, p: Partial<EstimateItem>) => setEst((e) => (e ? { ...e, items: e.items.map((it, k) => (k === i ? { ...it, ...p } : it)) } : e));
   const items = est?.items ?? [];
-  const total = items.reduce((a, it) => ({ kcal: a.kcal + it.kcal, protein: a.protein + it.protein, carbs: a.carbs + it.carbs, fat: a.fat + it.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  const scaled = (it: EstimateItem) => ({ kcal: Math.round(it.kcal * eaten), protein: Math.round(it.protein * eaten * 10) / 10, carbs: Math.round(it.carbs * eaten * 10) / 10, fat: Math.round(it.fat * eaten * 10) / 10 });
+  const total = items.map(scaled).reduce((a, it) => ({ kcal: a.kcal + it.kcal, protein: a.protein + it.protein, carbs: a.carbs + it.carbs, fat: a.fat + it.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 
   return (
     <Sheet title={photos ? 'Snap a meal' : 'Describe a meal'} onClose={onClose}>
@@ -84,19 +103,32 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
                 hidden
                 aria-label="Meal photo"
                 onChange={(e) => {
-                  setPhoto(e.target.files?.[0] ?? null);
+                  const f = e.target.files?.[0];
+                  if (f) setShots((cur) => [...cur, f].slice(0, maxPhotos));
                   e.target.value = '';
                 }}
               />
-              {preview ? (
-                <button className="snap-photo" onClick={() => input.current?.click()} aria-label="Change photo">
-                  <img src={preview} alt="Your meal" />
-                </button>
-              ) : (
+              {shots.length === 0 ? (
                 <button className="snap-drop" onClick={() => input.current?.click()}>
                   <strong>Take or choose a photo</strong>
-                  <span className="muted small">Shoot from above with the whole plate in frame.</span>
+                  <span className="muted small">Shoot from above with the whole plate in frame. A fork or your hand next to it helps judge the portion.</span>
                 </button>
+              ) : (
+                <div className="snap-shots">
+                  {previews.map((u, i) => (
+                    <div key={u} className="snap-shot">
+                      <img src={u} alt={`Meal photo ${i + 1}`} />
+                      <button className="snap-x" onClick={() => setShots((cur) => cur.filter((_, k) => k !== i))} aria-label={`Remove photo ${i + 1}`}>
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  {shots.length < maxPhotos && (
+                    <button className="snap-add" onClick={() => input.current?.click()}>
+                      + Side view or nutrition label
+                    </button>
+                  )}
+                </div>
               )}
             </>
           )}
@@ -153,6 +185,8 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
           ))}
           {items.length > 0 && (
             <>
+              <div className="label">How much did you eat?</div>
+              <Chips<number> cols={4} label="How much did you eat" value={eaten} onChange={setEaten} options={PORTIONS} />
               <div className="stats">
                 <div>
                   <strong>{Math.round(total.kcal)}</strong>
@@ -173,6 +207,12 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
               </div>
               <div className="label">Meal</div>
               <Chips cols={2} label="Meal" value={toMeal} onChange={setToMeal} options={MEALS.map((x) => ({ value: x.id, label: x.label }))} />
+              <label className="check">
+                <input type="checkbox" checked={saveAs} onChange={(e) => setSaveAs(e.target.checked)} /> Save as a meal I eat often
+              </label>
+              {saveAs && (
+                <input className="search" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder={items[0]?.name ?? 'My meal'} aria-label="Saved meal name" />
+              )}
             </>
           )}
           <div className="btn-col">
@@ -181,9 +221,12 @@ export function SnapMeal({ date, meal, initialText = '', photos, onClose, onDone
                 className="btn primary block"
                 onClick={() => {
                   const before = getState().foodEntries.length;
-                  for (const it of items) quickAdd(date, toMeal, it.name, { kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat }, it.portion ? `${it.portion} · estimate` : 'Estimate');
+                  const part = eaten === 1 ? '' : ` (ate ${PORTIONS.find((p) => p.value === eaten)!.label.toLowerCase()})`;
+                  const rows = items.map((it) => ({ name: it.name, qtyLabel: (it.portion ? `${it.portion} · estimate` : 'Estimate') + part, ...scaled(it) }));
+                  for (const r of rows) quickAdd(date, toMeal, r.name, { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat }, r.qtyLabel);
+                  if (saveAs) saveMealItems(saveName || items[0]?.name || 'My meal', rows);
                   const added = getState().foodEntries.slice(before).map((e) => e.id);
-                  toast(`Added ${added.length} item${added.length === 1 ? '' : 's'}`, { label: 'Undo', run: () => added.forEach((id) => deleteFoodEntry(id)) });
+                  toast(`Added ${added.length} item${added.length === 1 ? '' : 's'}${saveAs ? ' and saved the meal' : ''}`, { label: 'Undo', run: () => added.forEach((id) => deleteFoodEntry(id)) });
                   onDone();
                 }}
               >

@@ -233,6 +233,61 @@ export interface Readiness {
   light: boolean;
 }
 
+export type MealSize = 'small' | 'medium' | 'large';
+
+/** One meal in the person's day, as they set it up for meal planning. */
+export interface MealSlot {
+  id: string;
+  name: string;
+  /** 24-hour "HH:MM". */
+  time: string;
+  size: MealSize;
+  /** Minutes they can spend cooking it (0 = no cooking). */
+  cookMin: number;
+  /** Which diary meal it is logged under. */
+  logAs: Meal;
+}
+
+export interface MealPrefs {
+  appliances: string[];
+  likes: string;
+  dislikes: string;
+  /** Allergies and foods they never eat. */
+  avoid: string;
+  slots: MealSlot[];
+  /** Happy to cook once and eat the same dish twice. */
+  leftovers: boolean;
+  budget: 'low' | 'normal' | 'any';
+}
+
+export interface PlannedMeal {
+  slotId: string;
+  name: string;
+  why: string;
+  prepMin: number;
+  appliances: string[];
+  ingredients: { item: string; amount: string }[];
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  recipe?: string[];
+  logged?: boolean;
+}
+
+export interface ShoppingItem {
+  item: string;
+  amount: string;
+  aisle: string;
+  done: boolean;
+}
+
+export interface MealPlan {
+  prefs: MealPrefs | null;
+  days: Record<string, PlannedMeal[]>;
+  shopping: ShoppingItem[];
+}
+
 export interface Checkin {
   date: string;
   weightChangeKg: number | null;
@@ -277,6 +332,7 @@ export interface AppState {
   practices: Practice[];
   meets: Meet[];
   readiness: Record<string, Readiness>;
+  mealPlan: MealPlan;
   checkins: Checkin[];
   settings: Settings;
   /** When this copy was written to storage. */

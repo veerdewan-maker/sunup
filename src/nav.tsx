@@ -9,6 +9,7 @@ export type View =
   | { name: 'addFood'; date: string; meal: Meal }
   | { name: 'library' }
   | { name: 'history' }
+  | { name: 'mealPlan' }
   | { name: 'day'; dayId: string };
 
 export interface Nav {

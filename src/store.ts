@@ -5,6 +5,7 @@ import { generatePlan, prescription } from './lib/plan';
 import { suggest } from './lib/progression';
 import { calcTargets, dayTargets } from './lib/targets';
 import { uid, ymd } from './lib/util';
+import type { MealPlan, MealPrefs, PlannedMeal, ShoppingItem } from './types';
 import type { AppState, Checkin, FoodEntry, FoodItem, Meal, MeasureLog, Meet, PhotoMeta, Pose, Practice, Profile, Readiness, SavedMeal, Session, SessionExercise, Targets } from './types';
 
 const KEY = 'sunup-state-v1';
@@ -28,6 +29,7 @@ export function emptyState(): AppState {
     practices: [],
     meets: [],
     readiness: {},
+    mealPlan: { prefs: null, days: {}, shopping: [] },
     checkins: [],
     settings: { restTimer: true },
   };
@@ -421,6 +423,12 @@ export function saveMeal(name: string, date: string, meal: Meal): SavedMeal | nu
   return saved;
 }
 
+/** Saves foods (for example a photo estimate) as a named meal for one-tap logging later. */
+export function saveMealItems(name: string, items: { name: string; qtyLabel: string; kcal: number; protein: number; carbs: number; fat: number }[]) {
+  const saved: SavedMeal = { id: uid(), name: name.trim() || 'My meal', items: items.map((it) => ({ ...it })) };
+  update((s) => ({ ...s, savedMeals: [...s.savedMeals, saved] }));
+}
+
 export function logSavedMeal(id: string, date: string, meal: Meal): number {
   const sm = state.savedMeals.find((m) => m.id === id);
   if (!sm) return 0;
@@ -498,6 +506,53 @@ export function addMeet(date: string, name: string) {
 
 export function deleteMeet(id: string) {
   update((s) => ({ ...s, meets: s.meets.filter((m) => m.id !== id) }));
+}
+
+// ---------- Meal plan ----------
+
+function patchPlan(fn: (p: MealPlan) => MealPlan) {
+  update((s) => ({ ...s, mealPlan: fn(s.mealPlan ?? { prefs: null, days: {}, shopping: [] }) }));
+}
+
+export function setMealPrefs(prefs: MealPrefs) {
+  patchPlan((p) => ({ ...p, prefs }));
+}
+
+/** Saves planned days (replacing those dates) and the shopping list for them. */
+export function savePlannedDays(days: Record<string, PlannedMeal[]>, shopping?: ShoppingItem[]) {
+  patchPlan((p) => {
+    // Drop old days so the plan does not grow forever.
+    const cutoff = addDaysLocal(-14);
+    const kept = Object.fromEntries(Object.entries(p.days).filter(([d]) => d >= cutoff));
+    return { ...p, days: { ...kept, ...days }, shopping: shopping ?? p.shopping };
+  });
+}
+
+function addDaysLocal(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return ymd(d);
+}
+
+export function updatePlannedMeal(date: string, slotId: string, fn: (m: PlannedMeal) => PlannedMeal) {
+  patchPlan((p) => ({ ...p, days: { ...p.days, [date]: (p.days[date] ?? []).map((m) => (m.slotId === slotId ? fn(m) : m)) } }));
+}
+
+export function toggleShopping(i: number) {
+  patchPlan((p) => ({ ...p, shopping: p.shopping.map((x, k) => (k === i ? { ...x, done: !x.done } : x)) }));
+}
+
+/** Logs a planned meal into the food diary in one tap. Returns an undo. */
+export function logPlannedMeal(date: string, m: PlannedMeal): () => void {
+  const slot = state.mealPlan?.prefs?.slots.find((x) => x.id === m.slotId);
+  const before = state.foodEntries.length;
+  quickAdd(date, slot?.logAs ?? 'snacks', m.name, { kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat }, 'Meal plan');
+  const id = state.foodEntries[before]?.id;
+  updatePlannedMeal(date, m.slotId, (x) => ({ ...x, logged: true }));
+  return () => {
+    if (id) deleteFoodEntry(id);
+    updatePlannedMeal(date, m.slotId, (x) => ({ ...x, logged: false }));
+  };
 }
 
 // ---------- Progress photos ----------

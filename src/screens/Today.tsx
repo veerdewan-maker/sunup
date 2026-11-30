@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bar, NumField, Ring, toast } from '../components/ui';
 import { SportCard } from './SportCard';
+import { PlanStrip } from './PlanStrip';
 import { inClaude } from '../lib/claude';
 import { ReadinessCard, RecapCard } from './TodayCards';
 import { getExercise } from '../data/exercises';
@@ -206,6 +207,8 @@ export function Today() {
       <SportCard />
 
       <WeighInCard />
+
+      <PlanStrip date={today} />
 
       <section className="card">
         <div className="card-head">
