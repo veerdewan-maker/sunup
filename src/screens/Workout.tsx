@@ -3,6 +3,7 @@ import { Chips, Empty, NumField, Page, Sheet, toast } from '../components/ui';
 import { getExercise } from '../data/exercises';
 import { doneSets, sessionPRs, sessionVolume, warmups, type PR } from '../lib/progression';
 import { fmtClock, fmtDuration, fmtWeight, fromDisplay, toDisplay } from '../lib/util';
+import { ExerciseDemo } from '../demo/ExerciseDemo';
 import { useNav } from '../nav';
 import { addExerciseToActive, discardWorkout, finishWorkout, getState, swapActiveExercise, updateActive, useStore } from '../store';
 import type { Effort, Session, SessionExercise, SetLog } from '../types';
@@ -201,7 +202,7 @@ export function Workout() {
               </span>
             </div>
             {e.hint && <p className="muted small">{e.hint}</p>}
-            {how === i && <p className="how">{ex.how}</p>}
+            {how === i && <ExerciseDemo ex={ex} />}
             {warm === i && (
               <div className="warmup-list" aria-label={`${ex.name} warm-up`}>
                 <strong>Warm-up before your first set</strong>

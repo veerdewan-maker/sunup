@@ -134,6 +134,8 @@ let dbgPage;
   await shot('07-train');
   await page.getByRole('button', { name: 'Open Full Body A' }).click();
   await page.getByRole('button', { name: 'How to do it' }).first().click();
+  check('a 3D demo of the exercise appears', await page.locator('.demo3d canvas').first().waitFor({ timeout: 10000 }).then(() => true, () => false));
+  await page.waitForTimeout(600);
   await shot('08-day-detail');
   await page.getByRole('button', { name: 'Start this workout' }).click();
   const w = await page.getByLabel(`${firstEx} set 1 weight`).inputValue();

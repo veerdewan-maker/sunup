@@ -6,6 +6,7 @@ import { alternatives, available, equipmentFor } from '../lib/plan';
 import { doneSets, sessionVolume } from '../lib/progression';
 import { finished, nextPlanDayIndex, workoutsInWeek } from '../lib/stats';
 import { fmtDuration, fmtWeight, fromDisplay, niceDate, toDisplay, ymd } from '../lib/util';
+import { ExerciseDemo } from '../demo/ExerciseDemo';
 import { useNav } from '../nav';
 import { deleteSession, startWorkout, swapPlanExercise, updateSession, useStore } from '../store';
 import type { Exercise, PlanExercise, Session } from '../types';
@@ -155,7 +156,7 @@ export function DayDetail({ dayId }: { dayId: string }) {
                   {ex.muscle} · rest {e.restSec}s
                 </p>
               </button>
-              {open === i && <p className="how">{ex.how}</p>}
+              {open === i && <ExerciseDemo ex={ex} />}
               <div className="btn-row">
                 <button className="btn small ghost" onClick={() => setOpen(open === i ? null : i)}>
                   {open === i ? 'Hide how-to' : 'How to do it'}
@@ -253,7 +254,7 @@ export function ExerciseList({ onPick, exclude = [] }: { onPick?: (ex: Exercise)
               </div>
               <span className="muted">{onPick ? 'Add' : open === e.id ? '−' : '+'}</span>
             </button>
-            {!onPick && open === e.id && <p className="how">{e.how}</p>}
+            {!onPick && open === e.id && <ExerciseDemo ex={e} />}
           </div>
         ))}
       </div>
