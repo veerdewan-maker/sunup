@@ -6,6 +6,7 @@ import { GOAL_LABEL, calcTargets, dayTargets } from '../lib/targets';
 import { currentWeight } from '../lib/stats';
 import { fromDisplay, shortDate, toDisplay, ymd } from '../lib/util';
 import { useNav } from '../nav';
+import { getDownloads } from '../lib/claude';
 import { exportJson, importJson, patchSettings, resetAll, setTargets, updateProfile, useStore } from '../store';
 import type { Equip, EquipmentPreset, Goal, Season, Sport, Targets, Units } from '../types';
 
@@ -37,8 +38,11 @@ export function Settings() {
     const blob = new Blob([exportJson()], { type: 'application/json' });
     const fileObj = new File([blob], name, { type: 'application/json' });
     try {
-      // On phones the share sheet is the most reliable way to save to Files or a cloud drive.
-      if (navigator.canShare?.({ files: [fileObj] }) && /iphone|ipad|android/i.test(navigator.userAgent)) {
+      const downloads = await getDownloads();
+      if (downloads) {
+        // Inside the Claude app, files are saved through the app.
+        await downloads.save({ filename: name, data: blob });
+      } else if (navigator.canShare?.({ files: [fileObj] }) && /iphone|ipad|android/i.test(navigator.userAgent)) {
         await navigator.share({ files: [fileObj], title: 'Sunup backup' });
       } else {
         const url = URL.createObjectURL(blob);

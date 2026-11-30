@@ -19,3 +19,7 @@ npm run build      # production build in dist/
 End-to-end phone walkthroughs (need Playwright installed): `npx vite preview --port 4173`, then `node scripts/e2e.cjs` (general app) and `node scripts/e2e-sport.cjs` (athlete setup, diving).
 
 Pushing to `main` builds and publishes the app to GitHub Pages.
+
+## Claude app version
+
+`node scripts/build-artifact.mjs` builds `dist-artifact/sunup.html`, one self-contained page that is published as a Claude artifact. Inside the Claude app it adds **Snap a meal**: a photo plus a description, and Claude estimates each food's calories and macros on the viewer's own Claude plan (no API key). Backups save through the app. Barcode scanning and branded search are hidden there, because the Claude app does not allow camera access or outside websites; you can type the food and ask Claude to estimate it instead.

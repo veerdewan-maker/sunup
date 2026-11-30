@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bar, NumField, Ring, toast } from '../components/ui';
 import { SportCard } from './SportCard';
+import { inClaude } from '../lib/claude';
 import { ReadinessCard, RecapCard } from './TodayCards';
 import { getExercise } from '../data/exercises';
 import { GOAL_LABEL } from '../lib/targets';
@@ -135,7 +136,9 @@ export function Today() {
             </button>
           </div>
           <p className="muted">
-            {ios
+            {inClaude()
+              ? 'Pin Sunup in the Claude app so it is always one tap away. On iPhone you can also open its link in Safari, tap Share, then "Add to Home Screen".'
+              : ios
               ? 'In Safari, tap the Share button, then "Add to Home Screen". The app then opens full screen and works offline.'
               : 'Open your browser menu and choose "Install app" or "Add to Home screen". The app then opens full screen and works offline.'}
           </p>

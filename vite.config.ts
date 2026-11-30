@@ -1,9 +1,26 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // Relative base so the same build works at any GitHub Pages address.
-export default defineConfig({
+// `--mode artifact` builds one self-contained file for the Claude app instead (see scripts/build-artifact.mjs).
+export default defineConfig(({ mode }) => {
+  if (mode === 'artifact') {
+    return {
+      base: './',
+      plugins: [react()],
+      resolve: { alias: { 'virtual:pwa-register': fileURLToPath(new URL('./src/stubs/pwa-register.ts', import.meta.url)) } },
+      build: {
+        outDir: 'dist-artifact',
+        assetsInlineLimit: 100_000_000,
+        cssCodeSplit: false,
+        modulePreload: false,
+        rollupOptions: { output: { inlineDynamicImports: true } },
+      },
+    };
+  }
+  return {
   base: './',
   plugins: [
     react(),
@@ -29,4 +46,5 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
     }),
   ],
+  };
 });

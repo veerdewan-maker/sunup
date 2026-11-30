@@ -1293,3 +1293,90 @@ body {
   justify-content: space-between;
   padding: 0 8px 8px 14px;
 }
+
+/* Snap a meal */
+.snap-drop {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  width: 100%;
+  min-height: 150px;
+  padding: 16px;
+  border: 2px dashed var(--track);
+  border-radius: 16px;
+  background: var(--card2);
+  color: var(--text, inherit);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.snap-photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.snap-photo img,
+.snap-thumb {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.snap-thumb {
+  max-height: 140px;
+  margin-bottom: 8px;
+}
+.snap-text {
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card2);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.snap-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--track);
+}
+.snap-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.snap-nums {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.snap-nums .field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.snap-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.snap-pill {
+  justify-self: start;
+  width: fit-content;
+}
+@media (max-width: 400px) {
+  .snap-nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
