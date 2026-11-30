@@ -3,10 +3,11 @@ import { Chips, NumField } from '../components/ui';
 import { EQUIPMENT, getExercise } from '../data/exercises';
 import { SEASON_LABEL, SPORTS, getSport, recommendedDays } from '../data/sports';
 import { generatePlan } from '../lib/plan';
-import { ACTIVITY_LABEL, GOAL_LABEL, calcTargets } from '../lib/targets';
+import { ACTIVITY_LABEL, GOAL_LABEL, calcTargets, energy } from '../lib/targets';
+import { EnergyExplainer } from '../components/EnergyExplainer';
 import { fromDisplay } from '../lib/util';
 import { completeOnboarding } from '../store';
-import type { Equip, EquipmentPreset, Experience, Goal, Profile, Season, Sex, Sport, Units } from '../types';
+import type { Equip, EquipmentPreset, Experience, Goal, Profile, Season, Sex, Sport, Units, WeightGoal } from '../types';
 
 const GOALS: { id: Goal; desc: string }[] = [
   { id: 'sport', desc: 'Get faster, more powerful and harder to injure, with training built around what your sport needs.' },
@@ -39,6 +40,8 @@ export function Onboarding() {
   const [sport, setSport] = useState<Sport | null>(null);
   const [sportSessions, setSportSessions] = useState(4);
   const [season, setSeason] = useState<Season>('pre');
+  const [sportMinutes, setSportMinutes] = useState<number | null>(null);
+  const [wGoal, setWGoal] = useState<WeightGoal | null>(null);
   const [days, setDays] = useState(3);
   const [daysTouched, setDaysTouched] = useState(false);
   const [sessionMin, setSessionMin] = useState(60);
@@ -80,8 +83,10 @@ export function Onboarding() {
       sport: sport ?? 'none',
       sportSessions: sport && sport !== 'none' ? sportSessions : 0,
       season,
+      sportMinutes: sport && sport !== 'none' ? (sportMinutes ?? getSport(sport)?.minutes) : undefined,
+      weightGoal: wGoal ?? undefined,
     };
-  }, [goal, aboutError, sex, age, height, weight, target, activity, experience, days, sessionMin, preset, equipment, units, sport, sportSessions, season]);
+  }, [goal, aboutError, sex, age, height, weight, target, activity, experience, days, sessionMin, preset, equipment, units, sport, sportSessions, season, sportMinutes, wGoal]);
 
   const sportInfo = getSport(sport ?? undefined);
   const recDays = sportInfo ? recommendedDays(sportSessions, season) : null;
@@ -141,6 +146,14 @@ export function Onboarding() {
                 <p className="hint">{sportInfo.demands}</p>
                 <div className="label">Practices and games per week</div>
                 <Chips cols={5} label="Practices and games per week" value={sportSessions} onChange={setSportSessions} options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((d) => ({ value: d, label: d === 10 ? '10+' : String(d) }))} />
+                <div className="label">How long is a typical practice?</div>
+                <Chips<number>
+                  cols={5}
+                  label="Practice length"
+                  value={sportMinutes ?? sportInfo.minutes}
+                  onChange={setSportMinutes}
+                  options={[60, 90, 120, 150, 180].map((m) => ({ value: m, label: `${m / 60}h` }))}
+                />
                 <div className="label">Where are you in your season?</div>
                 <Chips
                   cols={3}
@@ -186,6 +199,22 @@ export function Onboarding() {
             )}
             <NumField label="Current weight" value={weight} onChange={setWeight} suffix={units} />
             <NumField label="Goal weight (optional)" value={target} onChange={setTarget} suffix={units} />
+            {goal !== 'muscle' && goal !== 'fat' && (
+              <>
+                <div className="label">{sportInfo ? 'This season I want to' : 'My weight goal'}</div>
+                <Chips<WeightGoal>
+                  cols={3}
+                  label="Weight goal"
+                  value={wGoal ?? (target != null && weight != null ? (target - weight > 2 ? 'gain' : weight - target > 2 ? 'lose' : 'maintain') : 'maintain')}
+                  onChange={setWGoal}
+                  options={[
+                    { value: 'gain', label: 'Bulk up' },
+                    { value: 'maintain', label: 'Stay the same' },
+                    { value: 'lose', label: 'Lean out' },
+                  ]}
+                />
+              </>
+            )}
             {aboutError && (age != null || weight != null) && <p className="hint">{aboutError}</p>}
           </>
         )}
@@ -287,6 +316,7 @@ export function Onboarding() {
                 <span style={{ color: 'var(--carbs)' }}>{preview.targets.carbs} g carbs</span>
                 <span style={{ color: 'var(--fat)' }}>{preview.targets.fat} g fat</span>
               </div>
+              <EnergyExplainer e={energy(profile)} units={units} weightKg={profile.startWeightKg} />
               {profile.age < 18 && (
                 <p className="hint">Because you're under 18, the app won't set an aggressive calorie cut. Check big diet changes with a parent or doctor.</p>
               )}

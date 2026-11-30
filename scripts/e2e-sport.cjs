@@ -54,6 +54,7 @@ const check = (name, ok, detail = '') => {
   await page.getByLabel('Age').fill('16');
   await page.getByLabel('Height').fill('175');
   await page.getByLabel('Current weight').fill('65');
+  await page.getByRole('radio', { name: 'Bulk up' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   check('activity question mentions practice', await page.getByText('Outside practice and the gym, I am…').isVisible());
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -65,6 +66,10 @@ const check = (name, ok, detail = '') => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('heading', { name: 'Your plan is ready' }).waitFor();
+  const kcal = Number((await page.locator('.big').first().textContent()).replace(/\D/g, ''));
+  check('a teen diver bulking gets enough food (over 3,000 kcal)', kcal > 3000, String(kcal));
+  await page.getByRole('button', { name: 'How is this worked out?' }).click();
+  check('the calorie maths is shown, with sport counted', await page.getByText('Sport practices (weekly average)').isVisible());
   check('summary says it is built for diving', await page.getByText('Built for diving').isVisible());
   const planText = await page.locator('.plan-preview').allTextContents();
   check('plan has takeoff jumps, body shape and flexibility', /Arm-Swing Jump/.test(planText.join()) && /Hollow Body Hold/.test(planText.join()) && /Pike Stretch/.test(planText.join()), planText.join(' | ').slice(0, 200));

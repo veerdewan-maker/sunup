@@ -2,13 +2,14 @@ import { useRef, useState } from 'react';
 import { Chips, NumField, Page, Sheet, toast } from '../components/ui';
 import { EQUIPMENT } from '../data/exercises';
 import { SEASON_LABEL, SPORTS, getSport, recommendedDays } from '../data/sports';
-import { GOAL_LABEL, calcTargets, dayTargets } from '../lib/targets';
+import { GOAL_LABEL, calcTargets, dayTargets, energy, weightGoal } from '../lib/targets';
+import { EnergyExplainer } from '../components/EnergyExplainer';
 import { currentWeight } from '../lib/stats';
 import { fromDisplay, shortDate, toDisplay, ymd } from '../lib/util';
 import { useNav } from '../nav';
 import { getDownloads } from '../lib/claude';
 import { exportJson, importJson, patchSettings, resetAll, setTargets, updateProfile, useStore } from '../store';
-import type { Equip, EquipmentPreset, Goal, Season, Sport, Targets, Units } from '../types';
+import type { Equip, EquipmentPreset, Goal, Season, Sport, Targets, Units, WeightGoal } from '../types';
 
 export function Settings() {
   const s = useStore();
@@ -21,6 +22,8 @@ export function Settings() {
   const [sport, setSport] = useState<Sport>(p.sport ?? 'none');
   const [sportSessions, setSportSessions] = useState(p.sportSessions || 4);
   const [season, setSeason] = useState<Season>(p.season ?? 'pre');
+  const [sportMinutes, setSportMinutes] = useState(p.sportMinutes ?? getSport(p.sport)?.minutes ?? 90);
+  const [wGoal, setWGoal] = useState<WeightGoal>(weightGoal(p, currentWeight(s)));
   const sportInfo = getSport(sport);
   const [sessionMin, setSessionMin] = useState(p.sessionMin);
   const [preset, setPreset] = useState<EquipmentPreset>(p.preset);
@@ -28,7 +31,10 @@ export function Settings() {
   const [goalWeight, setGoalWeight] = useState<number | null>(p.targetWeightKg != null ? Number(toDisplay(p.targetWeightKg, p.units).toFixed(1)) : null);
   const [confirm, setConfirm] = useState<null | 'plan' | 'reset' | { importText: string }>(null);
 
-  const sportChanged = sport !== (p.sport ?? 'none') || (sport !== 'none' && (sportSessions !== p.sportSessions || season !== (p.season ?? 'pre')));
+  const sportChanged =
+    sport !== (p.sport ?? 'none') ||
+    wGoal !== weightGoal(p, currentWeight(s)) ||
+    (sport !== 'none' && (sportSessions !== p.sportSessions || season !== (p.season ?? 'pre') || sportMinutes !== (p.sportMinutes ?? getSport(p.sport)?.minutes)));
   const planChanged = sportChanged || goal !== p.goal || days !== p.days || sessionMin !== p.sessionMin || preset !== p.preset || (preset === 'home' && equipment.join() !== p.equipment.join());
   const targetsChanged = (Object.keys(t) as (keyof Targets)[]).some((k) => t[k] !== s.targets[k]);
   const macroKcal = t.protein * 4 + t.carbs * 4 + t.fat * 9;
@@ -98,6 +104,7 @@ export function Settings() {
             Recalculate for me
           </button>
         </div>
+        <EnergyExplainer e={energy(p, currentWeight(s))} units={p.units} weightKg={currentWeight(s)} />
       </section>
 
       <section className="card">
@@ -117,9 +124,27 @@ export function Settings() {
           <>
             <div className="label">Practices and games per week</div>
             <Chips cols={5} label="Practices and games per week" value={sportSessions} onChange={setSportSessions} options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((d) => ({ value: d, label: d === 10 ? '10+' : String(d) }))} />
+            <div className="label">Typical practice length</div>
+            <Chips<number> cols={5} label="Practice length" value={sportMinutes} onChange={setSportMinutes} options={[60, 90, 120, 150, 180].map((m) => ({ value: m, label: `${m / 60}h` }))} />
             <div className="label">Season</div>
             <Chips cols={3} label="Season" value={season} onChange={setSeason} options={(['off', 'pre', 'in'] as Season[]).map((x) => ({ value: x, label: SEASON_LABEL[x] }))} />
             <p className="muted small">Suggested: {recommendedDays(sportSessions, season)} gym days a week around your sport.</p>
+          </>
+        )}
+        {goal !== 'muscle' && goal !== 'fat' && (
+          <>
+            <div className="label">Weight goal</div>
+            <Chips<WeightGoal>
+              cols={3}
+              label="Weight goal"
+              value={wGoal}
+              onChange={setWGoal}
+              options={[
+                { value: 'gain', label: 'Bulk up' },
+                { value: 'maintain', label: 'Stay the same' },
+                { value: 'lose', label: 'Lean out' },
+              ]}
+            />
           </>
         )}
         <div className="label">{sportInfo ? 'Gym days per week' : 'Days per week'}</div>
@@ -249,7 +274,10 @@ export function Settings() {
             <button
               className="btn primary block"
               onClick={() => {
-                updateProfile({ goal, days, sessionMin, preset, equipment, sport, sportSessions: sport === 'none' ? 0 : sportSessions, season }, { plan: true, targets: true });
+                updateProfile(
+                  { goal, days, sessionMin, preset, equipment, sport, sportSessions: sport === 'none' ? 0 : sportSessions, season, sportMinutes: sport === 'none' ? undefined : sportMinutes, weightGoal: goal === 'muscle' || goal === 'fat' ? undefined : wGoal },
+                  { plan: true, targets: true },
+                );
                 setConfirm(null);
                 toast('New plan ready');
                 nav.back();

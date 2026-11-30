@@ -2,7 +2,10 @@ import { Chips } from '../components/ui';
 import { sessionPRs } from '../lib/progression';
 import { weeklyRecap } from '../lib/stats';
 import { fmtBody, shortDate, addDays, ymd } from '../lib/util';
-import { patchSettings, readinessScore, setReadiness, useStore } from '../store';
+import { patchSettings, readinessScore, setReadiness, setTargets, useStore } from '../store';
+import { calcTargets, energy, isAthlete } from '../lib/targets';
+import { currentWeight } from '../lib/stats';
+import { EnergyExplainer } from '../components/EnergyExplainer';
 
 const Q: { key: 'sleep' | 'soreness' | 'energy'; label: string; opts: [string, string, string] }[] = [
   { key: 'sleep', label: 'Sleep', opts: ['Poor', 'OK', 'Great'] },
@@ -101,6 +104,45 @@ export function CoachCard({ onOpen }: { onOpen: () => void }) {
       <button className="btn small primary" onClick={onOpen}>
         Ask
       </button>
+    </section>
+  );
+}
+
+/** One-time offer of the improved targets to people set up before sport was counted properly. */
+export function NewTargetsCard() {
+  const s = useStore();
+  const p = s.profile!;
+  if (s.settings.energyV2Seen) return null;
+  const w = currentWeight(s);
+  const fresh = calcTargets(p, w);
+  if (Math.abs(fresh.kcal - s.targets.kcal) < s.targets.kcal * 0.05) return null;
+  const e = energy(p, w);
+  return (
+    <section className="card tip">
+      <h2>Better targets for {isAthlete(p) ? 'athletes' : 'you'}</h2>
+      <p className="muted">
+        Sunup now counts your {isAthlete(p) ? 'practices, practice length and ' : ''}gym sessions properly
+        {e.goal === 'gain' ? ' and gives a proper surplus for building muscle' : ''}. Your new target is{' '}
+        <strong>
+          {fresh.kcal} kcal
+        </strong>{' '}
+        (was {s.targets.kcal}), with {fresh.protein} g protein, {fresh.carbs} g carbs and {fresh.fat} g fat.
+      </p>
+      <EnergyExplainer e={e} units={p.units} weightKg={w} />
+      <div className="btn-row">
+        <button
+          className="btn small primary"
+          onClick={() => {
+            setTargets({ ...fresh, waterMl: s.targets.waterMl });
+            patchSettings({ energyV2Seen: true });
+          }}
+        >
+          Use new targets
+        </button>
+        <button className="btn small ghost" onClick={() => patchSettings({ energyV2Seen: true })}>
+          Keep mine
+        </button>
+      </div>
     </section>
   );
 }

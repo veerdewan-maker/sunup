@@ -1,4 +1,4 @@
-import type { Meal, MealPrefs, MealSize, MealSlot, PlannedMeal, ShoppingItem, Targets } from '../types';
+import type { FixedMeal, Meal, MealPrefs, MealSize, MealSlot, PlannedMeal, ShoppingItem, Targets } from '../types';
 
 export const APPLIANCES = ['Oven', 'Stovetop', 'Microwave', 'Air fryer', 'Grill', 'Slow cooker', 'Pressure cooker', 'Rice cooker', 'Blender', 'Toaster', 'Kettle'];
 
@@ -51,13 +51,43 @@ export interface PlanDayInput {
   label: string;
   targets: Targets;
   training: boolean;
+  fixed?: FixedMeal[];
 }
 
-function slotLines(prefs: MealPrefs, t: Targets): string {
-  const per = slotTargets(t, prefs.slots);
+const known = (f: FixedMeal) => f.kcal != null && f.kcal > 0;
+
+/**
+ * Per-meal aims for a day, planned around meals already fixed: what fixed meals with known numbers use
+ * is taken off the day first, and the rest is shared between the open meals by size.
+ */
+export function aimsAround(t: Targets, slots: MealSlot[], fixed: FixedMeal[] = []) {
+  const fixedIds = new Set(fixed.map((f) => f.slotId));
+  const all = slotTargets(t, slots);
+  // A fixed meal without numbers is assumed to use its usual share until Claude estimates it.
+  const used = fixed.reduce(
+    (a, f) => {
+      const x = known(f) ? { kcal: f.kcal!, protein: f.protein ?? 0, carbs: f.carbs ?? 0, fat: f.fat ?? 0 } : all[f.slotId] ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+      return { kcal: a.kcal + x.kcal, protein: a.protein + x.protein, carbs: a.carbs + x.carbs, fat: a.fat + x.fat };
+    },
+    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+  );
+  const open = slots.filter((s) => !fixedIds.has(s.id));
+  const left = { ...t, kcal: Math.max(0, t.kcal - used.kcal), protein: Math.max(0, t.protein - used.protein), carbs: Math.max(0, t.carbs - used.carbs), fat: Math.max(0, t.fat - used.fat) };
+  return { open: slotTargets(left, open), left };
+}
+
+function slotLines(prefs: MealPrefs, t: Targets, fixed: FixedMeal[] = []): string {
+  const { open } = aimsAround(t, prefs.slots, fixed);
   return prefs.slots
     .map((s) => {
-      const x = per[s.id];
+      const f = fixed.find((x) => x.slotId === s.id);
+      if (f) {
+        const nums = known(f)
+          ? `${f.kcal} kcal, ${f.protein ?? '?'} g protein, ${f.carbs ?? '?'} g carbs, ${f.fat ?? '?'} g fat (their numbers, use them as given)`
+          : 'estimate its nutrition yourself';
+        return `  - ${s.id}: ${s.name} at ${s.time} is ALREADY DECIDED: "${f.text.slice(0, 160)}". Return it as this meal with name set to what they wrote and no ingredients; ${nums}.`;
+      }
+      const x = open[s.id];
       return `  - ${s.id}: ${s.name} at ${s.time}, ${s.size}, ${s.cookMin ? `up to ${s.cookMin} min cooking` : 'no cooking (ready to eat or assemble)'}; aim ${x.kcal} kcal, ${x.protein} g protein, ${x.carbs} g carbs, ${x.fat} g fat`;
     })
     .join('\n');
@@ -86,11 +116,15 @@ export function planPrompt(prefs: MealPrefs, days: PlanDayInput[], about: string
     profileLines(prefs, about),
     `Write ingredient amounts in ${units === 'lb' ? 'US kitchen units (cups, oz, tbsp, pieces)' : 'grams, ml or pieces'}.`,
     'Plan these days. Each meal should land within about 10% of its calorie aim and close to its protein. Respect each meal\'s cooking time and its time of day (lighter, easy-to-digest carbs in the 1 to 3 hours before training; protein and carbs after).',
-    ...days.map((d) => `Day ${d.date} (${d.label}, ${d.training ? 'training day' : 'rest day'}):\n${slotLines(prefs, d.targets)}`),
+    ...days.map(
+      (d) =>
+        `Day ${d.date} (${d.label}, ${d.training ? 'training day' : 'rest day'}; whole day ${d.targets.kcal} kcal, ${d.targets.protein} g protein, ${d.targets.carbs} g carbs, ${d.targets.fat} g fat):\n${slotLines(prefs, d.targets, d.fixed)}` +
+        (d.fixed?.some((f) => !known(f)) ? '\n  Some decided meals have no numbers: estimate them, then size the other meals so the whole day still lands on its totals.' : ''),
+    ),
     'Also write one combined shopping list for every ingredient across all days, with summed amounts, grouped by supermarket aisle (Produce, Meat & fish, Dairy & eggs, Bakery, Pantry, Frozen, Other).',
     'Reply with only JSON in this shape:',
     `{"days":{"YYYY-MM-DD":[${MEAL_SHAPE}]},"shopping":[{"item":"Greek yogurt","amount":"1 kg","aisle":"Dairy & eggs"}]}`,
-    'Include every meal slot listed for every day, in order. Numbers are whole numbers. why is one short sentence.',
+    'Include every meal slot listed for every day, in order, including decided ones. Leave decided meals out of the shopping list. Numbers are whole numbers. why is one short sentence.',
   ].join('\n\n');
 }
 
@@ -150,7 +184,7 @@ export function cleanMeal(raw: unknown, slotId: string): PlannedMeal | null {
 }
 
 /** Checks Claude's plan against the slots asked for, keeping only meals for known slots and dates. */
-export function cleanPlan(raw: unknown, prefs: MealPrefs, dates: string[]): { days: Record<string, PlannedMeal[]>; shopping: ShoppingItem[] } {
+export function cleanPlan(raw: unknown, prefs: MealPrefs, dates: string[], fixed: Record<string, FixedMeal[]> = {}): { days: Record<string, PlannedMeal[]>; shopping: ShoppingItem[] } {
   const r = (raw ?? {}) as { days?: Record<string, unknown>; shopping?: unknown };
   const days: Record<string, PlannedMeal[]> = {};
   for (const date of dates) {
@@ -158,8 +192,18 @@ export function cleanPlan(raw: unknown, prefs: MealPrefs, dates: string[]): { da
     const meals: PlannedMeal[] = [];
     for (const slot of prefs.slots) {
       const found = list.find((m) => (m as { slotId?: unknown })?.slotId === slot.id) ?? list[prefs.slots.indexOf(slot)];
-      const meal = cleanMeal(found, slot.id);
-      if (meal) meals.push(meal);
+      const f = fixed[date]?.find((x) => x.slotId === slot.id);
+      const meal = cleanMeal(found, slot.id) ?? (f ? cleanMeal({ name: f.text }, slot.id) : null);
+      if (meal && f) {
+        // Their own meal: keep their words and any numbers they gave.
+        meals.push({
+          ...meal,
+          name: f.text.slice(0, 90),
+          fixed: true,
+          ingredients: [],
+          ...(known(f) ? { kcal: Math.round(f.kcal!), protein: Math.round(f.protein ?? meal.protein), carbs: Math.round(f.carbs ?? meal.carbs), fat: Math.round(f.fat ?? meal.fat) } : {}),
+        });
+      } else if (meal) meals.push(meal);
     }
     if (meals.length) days[date] = meals;
   }

@@ -1,5 +1,6 @@
 import type { AppState, Checkin, FoodEntry, Goal, Session, WeightLog } from '../types';
 import { addDays, daysBetween, round, weekStart, ymd } from './util';
+import { effectiveGoal } from './targets';
 
 export interface Totals {
   kcal: number;
@@ -131,7 +132,7 @@ export function buildCheckin(state: AppState, today: string = ymd()): Checkin {
     planned: p.days,
     avgKcal,
     avgProtein,
-    kcalDelta: suggestKcalDelta(p.goal, state.weights, today),
+    kcalDelta: suggestKcalDelta(effectiveGoal(p, currentWeight(state)), state.weights, today),
     accepted: false,
   };
 }

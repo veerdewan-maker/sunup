@@ -19,8 +19,15 @@ export interface SportInfo {
   demands: string;
   /** What the gym plan works on for this sport, short phrases. */
   focus: string[];
-  /** Rough extra calories burned per practice or game. */
+  /** Rough extra calories burned per practice or game (kept for reference; energy now uses `met`). */
   kcalPerSession: number;
+  /**
+   * Average intensity of a whole practice in METs, from the 2024 Adult Compendium of Physical Activities
+   * where it lists the sport, averaged down for rests and drills.
+   */
+  met: number;
+  /** A typical practice length in minutes, used until the athlete sets their own. */
+  minutes: number;
   /** Day templates, most important slots first. Plans rotate through them. */
   days: SportDay[];
 }
@@ -129,6 +136,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Explosive takeoffs from the board and platform, a rigid body line in the air, fast tucks and pikes, strong shoulders for entries and handstands, and deep hamstring and shoulder flexibility.',
     focus: ['Jump and takeoff power', 'Hollow and arch body shape', 'Shoulder strength for entries', 'Pike and shoulder flexibility', 'Safe landings'],
     kcalPerSession: 350,
+    met: 3.5,
+    minutes: 120,
     days: DIVING,
   },
   {
@@ -137,6 +146,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Pulling strength and endurance, healthy shoulders under huge volume, a stable streamlined body, and powerful starts and turns.',
     focus: ['Pulling strength', 'Rotator cuff care', 'Streamline core', 'Starts and turns'],
     kcalPerSession: 600,
+    met: 8.0,
+    minutes: 90,
     days: SWIM,
   },
   {
@@ -145,6 +156,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Repeated sprints, cutting and kicking, with hamstrings and groin taking most of the strain.',
     focus: ['Acceleration', 'Hamstring and groin protection', 'Single-leg strength', 'Change of direction'],
     kcalPerSession: 600,
+    met: 7.0,
+    minutes: 90,
     days: FIELD,
   },
   {
@@ -153,6 +166,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Repeated jumping and landing, quick lateral moves and contact, with lots of load on knees and ankles.',
     focus: ['Vertical jump', 'Landing control', 'Lateral quickness', 'Ankle and knee resilience'],
     kcalPerSession: 550,
+    met: 6.5,
+    minutes: 90,
     days: JUMPING,
   },
   {
@@ -161,6 +176,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Max-height jumps for spiking and blocking, overhead swinging, and quick floor movement.',
     focus: ['Vertical jump', 'Shoulder health for hitting', 'Landing control', 'Trunk stability'],
     kcalPerSession: 450,
+    met: 5.0,
+    minutes: 90,
     days: JUMPING,
   },
   {
@@ -169,6 +186,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Short explosive bursts, collisions and pushing, with high demands on total-body strength and power.',
     focus: ['Total-body strength', 'Explosive starts', 'Hamstring protection', 'Contact readiness'],
     kcalPerSession: 600,
+    met: 7.0,
+    minutes: 120,
     days: FOOTBALL,
   },
   {
@@ -177,6 +196,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Maximum speed, elastic ankles and hips, and hamstrings that can take top-speed running.',
     focus: ['Acceleration', 'Elastic stiffness', 'Hamstring strength', 'Hip power'],
     kcalPerSession: 450,
+    met: 6.5,
+    minutes: 90,
     days: SPRINT,
   },
   {
@@ -185,6 +206,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Thousands of single-leg landings, so strong calves, hips and feet matter more than size.',
     focus: ['Single-leg strength', 'Calf and ankle resilience', 'Hip stability', 'Running economy'],
     kcalPerSession: 600,
+    met: 9.0,
+    minutes: 60,
     days: ENDURANCE,
   },
   {
@@ -193,6 +216,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Long efforts in a fixed position, driven by quads and glutes, with a trunk that has to hold you steady.',
     focus: ['Leg strength', 'Hip mobility', 'Trunk stability', 'Bone-loading jumps'],
     kcalPerSession: 650,
+    met: 8.0,
+    minutes: 90,
     days: ENDURANCE,
   },
   {
@@ -201,6 +226,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Fast rotation for serves and groundstrokes, quick lateral footwork, and shoulders that take repeated overhead swings.',
     focus: ['Rotation power', 'Shoulder health', 'Lateral first step', 'Anti-rotation core'],
     kcalPerSession: 500,
+    met: 6.5,
+    minutes: 90,
     days: SWING,
   },
   {
@@ -209,6 +236,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Throwing and swinging power from the hips, plus a throwing shoulder that needs care.',
     focus: ['Rotation power', 'Throwing shoulder care', 'First-step speed', 'Hip strength'],
     kcalPerSession: 350,
+    met: 4.5,
+    minutes: 120,
     days: SWING,
   },
   {
@@ -217,6 +246,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Strength relative to body weight, compression and body shape, powerful tumbling takeoffs and landings, and big flexibility.',
     focus: ['Relative strength', 'Compression and body shape', 'Takeoff and landing', 'Flexibility'],
     kcalPerSession: 450,
+    met: 4.0,
+    minutes: 150,
     days: GYMNASTICS,
   },
   {
@@ -225,6 +256,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Explosive skating strides, contact, and a lot of strain on the groin and hips.',
     focus: ['Stride power', 'Groin and hip protection', 'Single-leg strength', 'Trunk for contact'],
     kcalPerSession: 600,
+    met: 7.5,
+    minutes: 75,
     days: FIELD,
   },
   {
@@ -233,6 +266,8 @@ export const SPORTS: SportInfo[] = [
     demands: 'Pulling, grip and hip drive against a resisting opponent, with power that holds up when tired.',
     focus: ['Pulling strength', 'Grip', 'Hip drive', 'Neck and trunk stability'],
     kcalPerSession: 650,
+    met: 7.0,
+    minutes: 90,
     days: GRAPPLING,
   },
 ];

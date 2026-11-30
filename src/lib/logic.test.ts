@@ -13,18 +13,48 @@ const base: Profile = {
 };
 
 describe('targets', () => {
-  it('uses Mifflin-St Jeor with a surplus for muscle', () => {
+  it('uses Mifflin-St Jeor times activity, with a 10% surplus for muscle', () => {
     const t = calcTargets(base);
-    // BMR 10*80 + 6.25*180 - 5*25 + 5 = 1805; factor 1.2 + 0.16 = 1.36; +10%
-    expect(t.kcal).toBe(2700);
+    // BMR 1805; PAL 1.4 desk life + gym 4 x 60 min at 3.5 MET above rest (160 kcal/day) = 1.489; +10%
+    expect(t.kcal).toBe(2960);
     expect(t.protein).toBe(160);
     expect(Math.abs(t.protein * 4 + t.carbs * 4 + t.fat * 9 - t.kcal)).toBeLessThan(40);
   });
   it('cuts 20% for fat loss but only 10% under 18', () => {
     const adult = calcTargets({ ...base, goal: 'fat' });
     const teen = calcTargets({ ...base, goal: 'fat', age: 16 });
-    expect(adult.kcal).toBe(1960);
+    expect(adult.kcal).toBe(2150);
     expect(teen.kcal).toBeGreaterThan(adult.kcal * 1.1);
+  });
+  it('counts sport practices properly for a teen diver who is bulking', async () => {
+    const { energy } = await import('./targets');
+    const diver: Profile = { ...base, goal: 'sport', age: 16, heightCm: 175, startWeightKg: 59.9, targetWeightKg: 65.8, activity: 1, days: 3, sport: 'diving', sportSessions: 6, season: 'pre' };
+    const e = energy(diver);
+    expect(e.method).toBe('youth');
+    expect(e.goal).toBe('gain');
+    // Schofield 1717 x PAL (1.5 life + gym and 12 h of diving a week) + growth, then about +300 to gain.
+    expect(e.maintenance).toBeGreaterThan(2850);
+    expect(e.maintenance).toBeLessThan(3050);
+    expect(e.kcal).toBeGreaterThan(3150);
+    expect(e.kcal).toBeLessThan(3350);
+    // More practice means more food; no goal weight means maintenance.
+    expect(energy({ ...diver, sportSessions: 9 }).kcal).toBeGreaterThan(e.kcal);
+    expect(energy({ ...diver, targetWeightKg: undefined }).goal).toBe('maintain');
+    expect(energy({ ...diver, weightGoal: 'gain', targetWeightKg: undefined }).goal).toBe('gain');
+    const t = calcTargets(diver);
+    expect(t.protein).toBe(120);
+    // Carbs land in the 6-10 g/kg range sports dietitians use for 1-3 hours of training a day.
+    expect(t.carbs / 59.9).toBeGreaterThan(6);
+    expect(t.carbs / 59.9).toBeLessThan(10);
+  });
+  it('never lets an athlete eat below a healthy energy availability, even when leaning out', async () => {
+    const { energy } = await import('./targets');
+    const swimmer: Profile = { ...base, sex: 'female', goal: 'sport', age: 16, heightCm: 165, startWeightKg: 55, activity: 0, days: 2, sport: 'swimming', sportSessions: 10, sportMinutes: 120, weightGoal: 'lose' };
+    const e = energy(swimmer);
+    expect(e.floor).not.toBeNull();
+    expect(e.kcal).toBeGreaterThanOrEqual(e.floor! - 10);
+    // 30 kcal per kg fat-free mass plus what training burns.
+    expect(e.floor!).toBeCloseTo(30 * 55 * 0.75 + e.gymKcal + e.sportKcal, -1);
   });
 });
 
@@ -361,5 +391,28 @@ describe('coach', () => {
     byName('add_competition').execute({ date: '2026-12-12', name: 'Regionals' });
     expect(store.getState().meets.at(-1)).toMatchObject({ name: 'Regionals' });
     expect(done).toHaveLength(3);
+  });
+});
+
+describe('planning around meals already decided', () => {
+  it('takes known meals off the day and shares the rest', async () => {
+    const { aimsAround, defaultSlots, planPrompt, cleanPlan, defaultPrefs } = await import('./mealplan');
+    const slots = defaultSlots(4);
+    const t = { kcal: 3200, protein: 120, carbs: 500, fat: 80, waterMl: 0 };
+    const { open, left } = aimsAround(t, slots, [{ slotId: 'm2', text: 'School pizza and milk', kcal: 900, protein: 35, carbs: 100, fat: 35 }]);
+    expect(left.kcal).toBe(2300);
+    expect(Object.keys(open)).toEqual(['m1', 'm3', 'm4']);
+    expect(Math.abs(Object.values(open).reduce((a, x) => a + x.kcal, 0) - 2300)).toBeLessThanOrEqual(20);
+    const prefs = defaultPrefs();
+    const prompt = planPrompt(prefs, [{ date: '2026-12-01', label: 'Tue', targets: t, training: true, fixed: [{ slotId: 'm2', text: 'School pizza and milk' }] }], 'diver', 'lb');
+    expect(prompt).toMatch(/m2: Lunch at 12:30 is ALREADY DECIDED: "School pizza and milk"[\s\S]*estimate them, then size the other meals/);
+    const r = cleanPlan(
+      { days: { '2026-12-01': [{ slotId: 'm1', name: 'Oats', kcal: 700 }, { slotId: 'm2', name: 'Pizza', kcal: 950, protein: 30 }, { slotId: 'm3', name: 'Yogurt', kcal: 300 }, { slotId: 'm4', name: 'Steak bowl', kcal: 1200 }] } },
+      prefs,
+      ['2026-12-01'],
+      { '2026-12-01': [{ slotId: 'm2', text: 'School pizza and milk' }] },
+    );
+    const lunch = r.days['2026-12-01'][1];
+    expect(lunch).toMatchObject({ name: 'School pizza and milk', fixed: true, kcal: 950 });
   });
 });
